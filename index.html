@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Videojuego 2D - Terror</title>
+
+    <!-- Estilos CSS -->
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/menu.css">
+    <link rel="stylesheet" href="css/interface.css">
+</head>
+
+<body>
+
+    <!-- MENU PRINCIPAL -->
+    <div id="menu">
+        <h1>Videojuego de Terror</h1>
+        <button id="startButton">Iniciar partida</button>
+    </div>
+
+    <!-- CONTENEDOR DEL JUEGO -->
+    <div id="gameContainer">
+
+        <!-- CANVAS DEL VIDEOJUEGO -->
+        <canvas id="gameCanvas" width="1280" height="720">
+            Tu navegador no soporta Canvas.
+        </canvas>
+
+    </div>
+
+    <!-- INTERFAZ DEL JUGADOR -->
+    <div id="interface">
+
+        <div id="health">
+            Vida: 100
+        </div>
+
+    </div>
+
+    <!-- ARCHIVO PRINCIPAL DE JAVASCRIPT -->
+    <script type="module" src="js/main.js"></script>
+
+</body>
+
+</html>
