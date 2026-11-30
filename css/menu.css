@@ -49,8 +49,8 @@
 /* JUGAR */
 
 .jugar {
-    left: 3%;
-    top: 75%;
+    left: 4%;
+    top: 73%;
 
     width: 19.7%;
     height: 9.3%;
@@ -59,8 +59,8 @@
 /* OPCIONES */
 
 .opciones {
-    left: 27%;
-    top: 75%;
+    left: 25%;
+    top: 73%;
 
     width: 19.7%;
     height: 9.3%;
@@ -69,8 +69,8 @@
 /* CREDITOS */
 
 .creditos {
-    left: 53%;
-    top: 75%;
+    left: 54%;
+    top: 73%;
 
     width: 19.7%;
     height: 9.3%;
@@ -79,8 +79,8 @@
 /* SALIR */
 
 .salir {
-    left: 80%;
-    top: 75%;
+    left: 75%;
+    top: 73%;
 
     width: 19.7%;
     height: 9.3%;

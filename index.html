@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 
@@ -7,7 +8,6 @@
 
     <title>Videojuego 2D - Terror</title>
 
-    <!-- Estilos CSS -->
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/menu.css">
     <link rel="stylesheet" href="css/interface.css">
@@ -22,12 +22,11 @@
         <div class="menu-contenedor">
 
             <img
-                src="assets/interface/Interfaz Menu de opciones.jpg"
+                src="assets/interface/Fondo Inicio.jpg"
                 alt="Menu principal"
                 class="menu-fondo"
             >
 
-            <!-- Zonas interactivas -->
             <button class="zona-boton jugar" aria-label="Jugar"></button>
 
             <button class="zona-boton opciones" aria-label="Opciones"></button>
@@ -63,19 +62,16 @@
     </section>
 
     <!-- CONTENEDOR DEL JUEGO -->
-    <div id="gameContainer">
+    <div id="gameContainer" hidden>
 
-        <!-- CANVAS DEL VIDEOJUEGO -->
         <canvas id="gameCanvas" width="1280" height="720">
-
             Tu navegador no soporta Canvas.
-
         </canvas>
 
     </div>
 
-    <!-- INTERFAZ DEL JUGADOR -->
-    <div id="interface">
+    <!-- INTERFAZ -->
+    <div id="interface" hidden>
 
         <div id="health">
             Vida: 100
@@ -83,9 +79,8 @@
 
     </div>
 
-    <!-- ARCHIVOS JAVASCRIPT -->
+    <!-- JAVASCRIPT -->
     <script type="module" src="js/interface.js"></script>
-    <script type="module" src="js/main.js"></script>
 
 </body>
 
