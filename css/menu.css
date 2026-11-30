@@ -1,0 +1,105 @@
+/* =================================
+   MENU PRINCIPAL
+================================= */
+
+.menu-principal {
+    width: 100%;
+    min-height: 100vh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background-color: #171414;
+    overflow: hidden;
+}
+
+/* Contenedor de la imagen */
+
+.menu-contenedor {
+    position: relative;
+
+    width: min(100%, 1280px);
+    margin: auto;
+}
+
+/* Imagen del menu */
+
+.menu-fondo {
+    display: block;
+
+    width: 100%;
+    height: auto;
+}
+
+/* =================================
+   BOTONES INTERACTIVOS
+================================= */
+
+.zona-boton {
+    position: absolute;
+
+    background: transparent;
+    border: none;
+
+    cursor: pointer;
+    border-radius: 20px;
+}
+
+/* JUGAR */
+
+.jugar {
+    left: 3%;
+    top: 75%;
+
+    width: 19.7%;
+    height: 9.3%;
+}
+
+/* OPCIONES */
+
+.opciones {
+    left: 27%;
+    top: 75%;
+
+    width: 19.7%;
+    height: 9.3%;
+}
+
+/* CREDITOS */
+
+.creditos {
+    left: 53%;
+    top: 75%;
+
+    width: 19.7%;
+    height: 9.3%;
+}
+
+/* SALIR */
+
+.salir {
+    left: 80%;
+    top: 75%;
+
+    width: 19.7%;
+    height: 9.3%;
+}
+
+/* Efecto al pasar el cursor */
+
+.zona-boton:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Efecto al presionar */
+
+.zona-boton:active {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Accesibilidad: navegación con teclado */
+
+.zona-boton:focus-visible {
+    outline: 3px solid white;
+}

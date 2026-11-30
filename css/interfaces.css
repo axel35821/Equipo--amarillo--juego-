@@ -1,0 +1,49 @@
+
+/* =================================
+   INTERFACES SECUNDARIAS
+================================= */
+
+.pantalla-secundaria {
+    width: 100%;
+    min-height: 100vh;
+
+    display: flex;
+    flex-direction: column;
+
+    justify-content: center;
+    align-items: center;
+
+    gap: 20px;
+
+    background-color: #171414;
+    color: white;
+
+    font-family: Arial, sans-serif;
+}
+
+/* Ocultar pantallas */
+
+.pantalla-secundaria[hidden],
+#gameContainer[hidden],
+#interface[hidden] {
+    display: none;
+}
+
+/* Boton volver */
+
+.volver-menu {
+    padding: 12px 35px;
+
+    background-color: #064525;
+    color: white;
+
+    border: 2px solid #e32235;
+    border-radius: 8px;
+
+    cursor: pointer;
+    font-size: 18px;
+}
+
+.volver-menu:hover {
+    background-color: #08703a;
+}

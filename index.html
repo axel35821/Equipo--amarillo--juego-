@@ -11,22 +11,65 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/menu.css">
     <link rel="stylesheet" href="css/interface.css">
+
 </head>
 
 <body>
 
     <!-- MENU PRINCIPAL -->
-    <div id="menu">
-        <h1>Videojuego de Terror</h1>
-        <button id="startButton">Iniciar partida</button>
-    </div>
+    <main id="menu" class="menu-principal">
+
+        <div class="menu-contenedor">
+
+            <img
+                src="assets/interface/Interfaz Menu de opciones.jpg"
+                alt="Menu principal"
+                class="menu-fondo"
+            >
+
+            <!-- Zonas interactivas -->
+            <button class="zona-boton jugar" aria-label="Jugar"></button>
+
+            <button class="zona-boton opciones" aria-label="Opciones"></button>
+
+            <button class="zona-boton creditos" aria-label="Creditos"></button>
+
+            <button class="zona-boton salir" aria-label="Salir"></button>
+
+        </div>
+
+    </main>
+
+    <!-- MENU DE OPCIONES -->
+    <section id="pantalla-opciones" class="pantalla-secundaria" hidden>
+
+        <h1>OPCIONES</h1>
+
+        <p>Configuracion del videojuego</p>
+
+        <button class="volver-menu">VOLVER</button>
+
+    </section>
+
+    <!-- MENU DE CREDITOS -->
+    <section id="pantalla-creditos" class="pantalla-secundaria" hidden>
+
+        <h1>CREDITOS</h1>
+
+        <p>Desarrollado por el equipo amarillo</p>
+
+        <button class="volver-menu">VOLVER</button>
+
+    </section>
 
     <!-- CONTENEDOR DEL JUEGO -->
     <div id="gameContainer">
 
         <!-- CANVAS DEL VIDEOJUEGO -->
         <canvas id="gameCanvas" width="1280" height="720">
+
             Tu navegador no soporta Canvas.
+
         </canvas>
 
     </div>
@@ -40,7 +83,8 @@
 
     </div>
 
-    <!-- ARCHIVO PRINCIPAL DE JAVASCRIPT -->
+    <!-- ARCHIVOS JAVASCRIPT -->
+    <script type="module" src="js/interface.js"></script>
     <script type="module" src="js/main.js"></script>
 
 </body>
