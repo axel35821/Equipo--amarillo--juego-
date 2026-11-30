@@ -1,0 +1,1173 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procyonus - Laboratorio de Emily</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #15151d;
+    color: #eeeeF5;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+h1 {
+    color: #b9a2ff;
+}
+
+#gameContainer {
+    width: min(800px, 95vw);
+    margin: auto;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #24242e;
+    border: 3px solid #62527f;
+    image-rendering: pixelated;
+}
+
+#information {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 12px 0;
+    padding: 12px;
+    background: #242431;
+    border-radius: 8px;
+}
+
+button {
+    padding: 9px 15px;
+    margin: 4px;
+    border: 1px solid #806bb0;
+    border-radius: 6px;
+    background: #39304d;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #51416d;
+}
+
+#message {
+    min-height: 25px;
+    color: #d8c7ff;
+    margin: 10px;
+}
+
+#inventory {
+    padding: 10px;
+    background: #242431;
+    border-radius: 8px;
+    margin-top: 10px;
+}
+
+#overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: #000c;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    z-index: 5;
+}
+
+#gameContainer {
+    position: relative;
+}
+
+#overlay h2 {
+    color: #d8c7ff;
+}
+
+.small {
+    color: #aaa6bb;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>Procyonus - Laboratorio de Emily</h1>
+
+<div id="gameContainer">
+
+    <canvas id="game" width="800" height="600"></canvas>
+
+    <div id="overlay">
+        <h2 id="overlayTitle">PAUSA</h2>
+        <button id="resumeButton">Continuar</button>
+    </div>
+
+</div>
+
+<div id="information">
+    <span id="directionText">Dirección: Frente</span>
+    <span id="impactText">Impactos: 0 / 5</span>
+    <span id="statusText">Estado: Normal</span>
+</div>
+
+<div id="inventory">
+    <strong>Inventario:</strong>
+    <span id="inventoryText">Vacío</span>
+</div>
+
+<div id="message">Utiliza las flechas para moverte.</div>
+
+<div>
+    <button id="simulateHit">Simular impacto</button>
+    <button id="resetButton">Reiniciar laboratorio</button>
+</div>
+
+<p class="small">
+    Flechas: movimiento · E: interactuar · Z: esconderse ·
+    X: utilizar objeto · Q: sostener puerta · P: pausa
+</p>
+
+<script>
+(() => {
+"use strict";
+
+// =====================================================
+// 1. CONFIGURACIÓN
+// =====================================================
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+ctx.imageSmoothingEnabled = false;
+
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+
+// Tamaño visual de Emily.
+// Los sprites originales son de 32x32 píxeles.
+const PLAYER_SIZE = 64;
+
+// Velocidad de movimiento.
+const PLAYER_SPEED = 150;
+
+// Configuración de animaciones.
+const FRAME_WIDTH = 32;
+const FRAME_HEIGHT = 32;
+const FRAME_DURATION = 120;
+
+// Configuración provisional de impactos.
+const MAX_IMPACTS = 5;
+const INVULNERABILITY_TIME = 3000;
+
+// Guardado.
+const SAVE_KEY = "procyonus_emily_save";
+
+// =====================================================
+// 2. CARGA DE SPRITES
+// =====================================================
+
+function loadSprite(path) {
+    const image = new Image();
+    image.src = path;
+
+    image.onerror = () => {
+        console.error("No se pudo cargar:", path);
+    };
+
+    return image;
+}
+
+const sprites = {
+    front: loadSprite("assets/Emily/Emily front.png"),
+    back: loadSprite("assets/Emily/Emily back.png"),
+    left: loadSprite("assets/Emily/Emily left.png"),
+    right: loadSprite("assets/Emily/Emily right.png"),
+
+    possessed: loadSprite("assets/Emily/Posessed.png")
+};
+
+const runningSheets = {
+    front: loadSprite("assets/Emily/Emily running front.png"),
+    back: loadSprite("assets/Emily/Emily running back.png"),
+    left: loadSprite("assets/Emily/Emily running left.png"),
+    right: loadSprite("assets/Emily/Emily running right.png")
+};
+
+const FRAME_COUNTS = {
+    front: 4,
+    back: 4,
+    left: 2,
+    right: 2
+};
+
+// =====================================================
+// 3. ESTADO DEL JUGADOR
+// =====================================================
+
+const emily = {
+    x: 368,
+    y: 440,
+
+    width: PLAYER_SIZE,
+    height: PLAYER_SIZE,
+
+    speed: PLAYER_SPEED,
+
+    facing: "front",
+    moving: false,
+
+    hidden: false,
+    hidingSpot: null,
+
+    impacts: 0,
+    invulnerable: false,
+    invulnerabilityTimer: 0,
+
+    possessedActive: false,
+
+    inventory: []
+};
+
+// =====================================================
+// 4. ANIMACIÓN
+// =====================================================
+
+let animationFrame = 0;
+let animationTimer = 0;
+
+// =====================================================
+// 5. OBJETOS DEL ESCENARIO
+// =====================================================
+
+// Los objetos son ejemplos de prueba.
+// Posteriormente pueden sustituirse por los escenarios reales.
+
+const walls = [
+    { x: 0, y: 0, w: 800, h: 30 },
+    { x: 0, y: 570, w: 800, h: 30 },
+    { x: 0, y: 0, w: 30, h: 600 },
+    { x: 770, y: 0, w: 30, h: 600 },
+
+    { x: 180, y: 170, w: 440, h: 25 },
+    { x: 180, y: 170, w: 25, h: 130 },
+    { x: 595, y: 170, w: 25, h: 130 }
+];
+
+const doors = [
+    {
+        x: 370,
+        y: 170,
+        w: 60,
+        h: 25,
+        open: false,
+        braced: false
+    }
+];
+
+const hidingSpots = [
+    {
+        x: 80,
+        y: 350,
+        w: 75,
+        h: 55,
+        name: "Casillero"
+    },
+    {
+        x: 650,
+        y: 350,
+        w: 90,
+        h: 55,
+        name: "Mesa"
+    }
+];
+
+const objects = [
+    {
+        x: 280,
+        y: 410,
+        w: 25,
+        h: 25,
+        name: "Llave",
+        collected: false
+    }
+];
+
+const temperatureCheckers = [
+    {
+        x: 700,
+        y: 100,
+        w: 35,
+        h: 45
+    }
+];
+
+// =====================================================
+// 6. COLISIONES
+// =====================================================
+
+// La zona de colisión es independiente del tamaño visual.
+// Emily puede tener un sprite grande sin ocupar todo ese espacio.
+
+function getPlayerCollision(x = emily.x, y = emily.y) {
+    return {
+        x: x + 23,
+        y: y + 43,
+        w: 18,
+        h: 15
+    };
+}
+
+function rectanglesOverlap(a, b) {
+    return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+    );
+}
+
+function collides(x, y) {
+    const playerBox = getPlayerCollision(x, y);
+
+    for (const wall of walls) {
+        if (rectanglesOverlap(playerBox, wall)) {
+            return true;
+        }
+    }
+
+    for (const door of doors) {
+        if (!door.open && rectanglesOverlap(playerBox, door)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// =====================================================
+// 7. DIRECCIÓN Y SPRITE POSEÍDO
+// =====================================================
+
+function changeDirection(direction) {
+
+    if (emily.facing === direction) {
+        return;
+    }
+
+    emily.facing = direction;
+
+    if (direction === "front") {
+        // Probabilidad de 1 entre 256.
+        emily.possessedActive = Math.floor(
+            Math.random() * 256
+        ) === 0;
+    } else {
+        emily.possessedActive = false;
+    }
+
+    updateDirectionText();
+}
+
+function updateDirectionText() {
+    const names = {
+        front: "Frente",
+        back: "Atrás",
+        left: "Izquierda",
+        right: "Derecha"
+    };
+
+    document.getElementById("directionText").textContent =
+        "Dirección: " + names[emily.facing];
+}
+
+// =====================================================
+// 8. MOVIMIENTO
+// =====================================================
+
+const keys = {};
+
+window.addEventListener("keydown", event => {
+
+    const key = event.key.toLowerCase();
+
+    if ([
+        "arrowup",
+        "arrowdown",
+        "arrowleft",
+        "arrowright",
+        " "
+    ].includes(key)) {
+        event.preventDefault();
+    }
+
+    keys[key] = true;
+
+    if (event.repeat) return;
+
+    if (key === "e") interact();
+    if (key === "z") toggleHiding();
+    if (key === "x") useItem();
+    if (key === "p") togglePause();
+});
+
+window.addEventListener("keyup", event => {
+    keys[event.key.toLowerCase()] = false;
+});
+
+function updateMovement(deltaTime) {
+
+    if (paused || gameOver || emily.hidden) {
+        emily.moving = false;
+        return;
+    }
+
+    let dx = 0;
+    let dy = 0;
+
+    if (keys["arrowleft"]) dx--;
+    if (keys["arrowright"]) dx++;
+    if (keys["arrowup"]) dy--;
+    if (keys["arrowdown"]) dy++;
+
+    emily.moving = dx !== 0 || dy !== 0;
+
+    if (!emily.moving) {
+        return;
+    }
+
+    if (dx < 0) changeDirection("left");
+    if (dx > 0) changeDirection("right");
+
+    if (dy < 0 && dx === 0) changeDirection("back");
+    if (dy > 0 && dx === 0) changeDirection("front");
+
+    // Normalización de diagonales.
+    const magnitude = Math.hypot(dx, dy);
+
+    dx /= magnitude;
+    dy /= magnitude;
+
+    const movement = emily.speed * deltaTime;
+
+    const nextX = emily.x + dx * movement;
+    const nextY = emily.y + dy * movement;
+
+    // Comprobación independiente por eje.
+    if (!collides(nextX, emily.y)) {
+        emily.x = nextX;
+    }
+
+    if (!collides(emily.x, nextY)) {
+        emily.y = nextY;
+    }
+}
+
+// =====================================================
+// 9. ACTUALIZACIÓN DE ANIMACIONES
+// =====================================================
+
+function updateEmilyAnimation(deltaTime) {
+
+    if (!emily.moving || emily.hidden) {
+        animationFrame = 0;
+        animationTimer = 0;
+        return;
+    }
+
+    animationTimer += deltaTime * 1000;
+
+    while (animationTimer >= FRAME_DURATION) {
+
+        animationTimer -= FRAME_DURATION;
+
+        const totalFrames = FRAME_COUNTS[emily.facing];
+
+        animationFrame =
+            (animationFrame + 1) % totalFrames;
+    }
+}
+
+// =====================================================
+// 10. DIBUJAR A EMILY
+// =====================================================
+
+function drawEmily() {
+
+    if (emily.hidden) return;
+
+    // Parpadeo durante la invulnerabilidad.
+    if (emily.invulnerable) {
+
+        const blink = Math.floor(performance.now() / 120) % 2;
+
+        if (blink === 0) return;
+    }
+
+    ctx.imageSmoothingEnabled = false;
+
+    let sprite;
+
+    if (emily.moving) {
+
+        sprite = runningSheets[emily.facing];
+
+        if (!sprite.complete || sprite.naturalWidth === 0) {
+            return;
+        }
+
+        const sx = animationFrame * FRAME_WIDTH;
+
+        ctx.drawImage(
+            sprite,
+
+            sx,
+            0,
+            FRAME_WIDTH,
+            FRAME_HEIGHT,
+
+            Math.round(emily.x),
+            Math.round(emily.y),
+            PLAYER_SIZE,
+            PLAYER_SIZE
+        );
+
+    } else {
+
+        sprite = emily.possessedActive && emily.facing === "front"
+            ? sprites.possessed
+            : sprites[emily.facing];
+
+        if (!sprite || !sprite.complete || sprite.naturalWidth === 0) {
+            return;
+        }
+
+        ctx.drawImage(
+            sprite,
+            Math.round(emily.x),
+            Math.round(emily.y),
+            PLAYER_SIZE,
+            PLAYER_SIZE
+        );
+    }
+}
+
+// =====================================================
+// 11. DIBUJAR ESCENARIO
+// =====================================================
+
+function drawWorld() {
+
+    ctx.fillStyle = "#292936";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Suelo.
+    ctx.fillStyle = "#373744";
+    ctx.fillRect(30, 30, 740, 540);
+
+    // Cuadrícula decorativa.
+    ctx.strokeStyle = "#41414e";
+    ctx.lineWidth = 1;
+
+    for (let x = 30; x < 770; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 30);
+        ctx.lineTo(x, 570);
+        ctx.stroke();
+    }
+
+    for (let y = 30; y < 570; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(30, y);
+        ctx.lineTo(770, y);
+        ctx.stroke();
+    }
+
+    // Paredes.
+    ctx.fillStyle = "#77717f";
+
+    for (const wall of walls) {
+        ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+    }
+
+    // Puertas.
+    for (const door of doors) {
+
+        ctx.fillStyle = door.open
+            ? "#368b55"
+            : door.braced
+                ? "#c18b3a"
+                : "#8c573f";
+
+        ctx.fillRect(
+            door.x,
+            door.y,
+            door.w,
+            door.h
+        );
+    }
+
+    // Escondites.
+    for (const spot of hidingSpots) {
+
+        ctx.fillStyle = "#496a82";
+        ctx.fillRect(spot.x, spot.y, spot.w, spot.h);
+
+        ctx.fillStyle = "#dce5ef";
+        ctx.font = "12px Arial";
+        ctx.fillText(
+            spot.name,
+            spot.x,
+            spot.y - 7
+        );
+    }
+
+    // Objetos.
+    for (const object of objects) {
+
+        if (object.collected) continue;
+
+        ctx.fillStyle = "#e8d65c";
+        ctx.fillRect(
+            object.x,
+            object.y,
+            object.w,
+            object.h
+        );
+    }
+
+    // Termómetros.
+    for (const checker of temperatureCheckers) {
+
+        ctx.fillStyle = "#77d9dc";
+        ctx.fillRect(
+            checker.x,
+            checker.y,
+            checker.w,
+            checker.h
+        );
+
+        ctx.fillStyle = "#1a3d48";
+        ctx.fillRect(
+            checker.x + 12,
+            checker.y + 8,
+            11,
+            28
+        );
+
+        ctx.fillStyle = "white";
+        ctx.font = "10px Arial";
+        ctx.fillText(
+            "SAVE",
+            checker.x - 1,
+            checker.y - 5
+        );
+    }
+}
+
+// =====================================================
+// 12. INTERACCIONES
+// =====================================================
+
+function distanceBetween(a, b) {
+
+    const ax = a.x + a.w / 2;
+    const ay = a.y + a.h / 2;
+
+    const bx = b.x + b.w / 2;
+    const by = b.y + b.h / 2;
+
+    return Math.hypot(ax - bx, ay - by);
+}
+
+function playerArea() {
+    return getPlayerCollision();
+}
+
+function interact() {
+
+    if (paused || gameOver || emily.hidden) return;
+
+    const player = playerArea();
+
+    // Objetos recogibles.
+    for (const object of objects) {
+
+        if (object.collected) continue;
+
+        if (distanceBetween(player, object) < 55) {
+
+            object.collected = true;
+            emily.inventory.push(object.name);
+
+            updateInventory();
+
+            showMessage("Has recogido: " + object.name);
+
+            return;
+        }
+    }
+
+    // Puertas.
+    for (const door of doors) {
+
+        if (distanceBetween(player, door) < 65) {
+
+            door.open = !door.open;
+            door.braced = false;
+
+            showMessage(
+                door.open
+                    ? "Has abierto la puerta."
+                    : "Has cerrado la puerta."
+            );
+
+            return;
+        }
+    }
+
+    // Termómetros.
+    for (const checker of temperatureCheckers) {
+
+        if (distanceBetween(player, checker) < 65) {
+
+            activateTemperatureChecker();
+
+            return;
+        }
+    }
+
+    showMessage("No hay nada con lo que interactuar.");
+}
+
+// =====================================================
+// 13. ESCONDITES
+// =====================================================
+
+function toggleHiding() {
+
+    if (paused || gameOver) return;
+
+    if (emily.hidden) {
+
+        emily.hidden = false;
+        emily.hidingSpot = null;
+
+        showMessage("Has salido del escondite.");
+
+        return;
+    }
+
+    const player = playerArea();
+
+    for (const spot of hidingSpots) {
+
+        if (distanceBetween(player, spot) < 65) {
+
+            emily.hidden = true;
+            emily.hidingSpot = spot;
+
+            showMessage("Emily se ha escondido.");
+
+            return;
+        }
+    }
+
+    showMessage("No hay un escondite cerca.");
+}
+
+// =====================================================
+// 14. INVENTARIO
+// =====================================================
+
+function updateInventory() {
+
+    document.getElementById("inventoryText").textContent =
+        emily.inventory.length
+            ? emily.inventory.join(", ")
+            : "Vacío";
+}
+
+function useItem() {
+
+    if (paused || gameOver || emily.hidden) return;
+
+    if (emily.inventory.length === 0) {
+
+        showMessage("No tienes objetos disponibles.");
+
+        return;
+    }
+
+    const item = emily.inventory[0];
+
+    // Ejemplo de uso de llave.
+    if (item === "Llave") {
+
+        for (const door of doors) {
+
+            if (distanceBetween(playerArea(), door) < 75) {
+
+                door.open = true;
+
+                emily.inventory.shift();
+
+                updateInventory();
+
+                showMessage("La llave ha abierto la puerta.");
+
+                return;
+            }
+        }
+
+        showMessage("No hay ninguna puerta cerca.");
+
+        return;
+    }
+
+    showMessage("No puedes utilizar este objeto aquí.");
+}
+
+// =====================================================
+// 15. SOSTENER PUERTAS
+// =====================================================
+
+function updateDoorBracing() {
+
+    for (const door of doors) {
+
+        door.braced = false;
+
+        if (keys["q"] && !door.open && !emily.hidden) {
+
+            if (distanceBetween(playerArea(), door) < 65) {
+
+                door.braced = true;
+            }
+        }
+    }
+
+    if (keys["q"]) {
+
+        const nearDoor = doors.some(door =>
+            !door.open &&
+            distanceBetween(playerArea(), door) < 65
+        );
+
+        if (nearDoor) {
+            showMessage("Emily está sosteniendo la puerta.");
+        }
+    }
+}
+
+// Esta función solamente representa la acción de Emily.
+// La fuerza contra los mapaches se implementará posteriormente
+// cuando definamos sus comportamientos.
+
+// =====================================================
+// 16. IMPACTOS E INVULNERABILIDAD
+// =====================================================
+
+function receiveImpact(damage = 1) {
+
+    if (emily.invulnerable || gameOver || emily.hidden) {
+        return;
+    }
+
+    emily.impacts += damage;
+
+    emily.invulnerable = true;
+    emily.invulnerabilityTimer = INVULNERABILITY_TIME;
+
+    updateImpactText();
+
+    showMessage("¡Emily ha recibido un impacto!");
+
+    if (emily.impacts >= MAX_IMPACTS) {
+
+        gameOver = true;
+
+        showOverlay("FIN DE LA PRUEBA");
+    }
+}
+
+function updateImpacts(deltaTime) {
+
+    if (!emily.invulnerable) return;
+
+    emily.invulnerabilityTimer -= deltaTime * 1000;
+
+    if (emily.invulnerabilityTimer <= 0) {
+
+        emily.invulnerable = false;
+        emily.invulnerabilityTimer = 0;
+
+        showMessage("Emily puede recibir impactos nuevamente.");
+    }
+}
+
+function updateImpactText() {
+
+    document.getElementById("impactText").textContent =
+        "Impactos: " + emily.impacts + " / " + MAX_IMPACTS;
+}
+
+// =====================================================
+// 17. TERMÓMETROS Y GUARDADO
+// =====================================================
+
+function activateTemperatureChecker() {
+
+    emily.impacts = 0;
+
+    emily.invulnerable = false;
+    emily.invulnerabilityTimer = 0;
+
+    updateImpactText();
+
+    saveGame();
+
+    showMessage(
+        "¡Temperatura comprobada! Emily ha recuperado su energía y la partida está guardada."
+    );
+}
+
+function saveGame() {
+
+    const saveData = {
+        x: emily.x,
+        y: emily.y,
+        facing: emily.facing,
+        impacts: emily.impacts,
+        inventory: emily.inventory,
+
+        collectedObjects: objects.map(
+            object => object.collected
+        ),
+
+        doors: doors.map(
+            door => door.open
+        )
+    };
+
+    localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify(saveData)
+    );
+}
+
+function loadGame() {
+
+    const saved = localStorage.getItem(SAVE_KEY);
+
+    if (!saved) return;
+
+    try {
+
+        const data = JSON.parse(saved);
+
+        emily.x = data.x;
+        emily.y = data.y;
+        emily.facing = data.facing || "front";
+        emily.impacts = data.impacts || 0;
+        emily.inventory = data.inventory || [];
+
+        if (data.collectedObjects) {
+
+            objects.forEach((object, index) => {
+                object.collected =
+                    data.collectedObjects[index] || false;
+            });
+        }
+
+        if (data.doors) {
+
+            doors.forEach((door, index) => {
+                door.open = data.doors[index] || false;
+            });
+        }
+
+        updateImpactText();
+        updateInventory();
+        updateDirectionText();
+
+        showMessage("Partida cargada.");
+
+    } catch (error) {
+
+        console.error("Error al cargar la partida:", error);
+    }
+}
+
+// =====================================================
+// 18. PAUSA
+// =====================================================
+
+let paused = false;
+let gameOver = false;
+
+function togglePause() {
+
+    if (gameOver) return;
+
+    paused = !paused;
+
+    if (paused) {
+        showOverlay("PAUSA");
+    } else {
+        hideOverlay();
+    }
+}
+
+function showOverlay(title) {
+
+    document.getElementById("overlayTitle").textContent = title;
+
+    document.getElementById("overlay").style.display = "flex";
+
+    document.getElementById("resumeButton").style.display =
+        gameOver ? "none" : "inline-block";
+}
+
+function hideOverlay() {
+
+    document.getElementById("overlay").style.display = "none";
+}
+
+document.getElementById("resumeButton").onclick = () => {
+
+    paused = false;
+    hideOverlay();
+};
+
+// =====================================================
+// 19. MENSAJES
+// =====================================================
+
+let messageTimer = null;
+
+function showMessage(message) {
+
+    document.getElementById("message").textContent = message;
+}
+
+// =====================================================
+// 20. REINICIO
+// =====================================================
+
+function resetGame() {
+
+    emily.x = 368;
+    emily.y = 440;
+
+    emily.facing = "front";
+    emily.moving = false;
+
+    emily.hidden = false;
+    emily.hidingSpot = null;
+
+    emily.impacts = 0;
+    emily.invulnerable = false;
+    emily.invulnerabilityTimer = 0;
+
+    emily.possessedActive = false;
+
+    emily.inventory = [];
+
+    objects.forEach(object => {
+        object.collected = false;
+    });
+
+    doors.forEach(door => {
+        door.open = false;
+        door.braced = false;
+    });
+
+    animationFrame = 0;
+    animationTimer = 0;
+
+    paused = false;
+    gameOver = false;
+
+    keys["q"] = false;
+
+    localStorage.removeItem(SAVE_KEY);
+
+    updateImpactText();
+    updateInventory();
+    updateDirectionText();
+
+    hideOverlay();
+
+    showMessage("Laboratorio reiniciado.");
+}
+
+document.getElementById("resetButton").onclick = resetGame;
+
+document.getElementById("simulateHit").onclick = () => {
+    receiveImpact(1);
+};
+
+// =====================================================
+// 21. BUCLE PRINCIPAL
+// =====================================================
+
+let previousTime = 0;
+
+function gameLoop(timestamp) {
+
+    const deltaTime = previousTime === 0
+        ? 0
+        : Math.min((timestamp - previousTime) / 1000, 0.05);
+
+    previousTime = timestamp;
+
+    if (!paused && !gameOver) {
+
+        updateMovement(deltaTime);
+
+        updateEmilyAnimation(deltaTime);
+
+        updateImpacts(deltaTime);
+
+        updateDoorBracing();
+    }
+
+    drawWorld();
+
+    drawEmily();
+
+    requestAnimationFrame(gameLoop);
+}
+
+// =====================================================
+// 22. INICIALIZACIÓN
+// =====================================================
+
+loadGame();
+
+updateImpactText();
+updateInventory();
+updateDirectionText();
+
+requestAnimationFrame(gameLoop);
+
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,955 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procyonus - Anna</title>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #171717;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+
+        h1 {
+            color: #b6d88a;
+        }
+
+        canvas {
+            display: block;
+            margin: 20px auto;
+            background: #292929;
+            border: 2px solid #555;
+            image-rendering: pixelated;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>PROCYONUS - ANNA</h1>
+    <p>Segundo mapache enemigo</p>
+
+    <canvas id="gameCanvas" width="800" height="520"></canvas>
+
+    <script>
+
+    /* =====================================================
+       PROCYONUS - ANNA
+       Segundo mapache enemigo
+       Fases: DEFAULT, MEDIUM y TWISTED
+       ===================================================== */
+
+
+    const ANNA_PHASES = {
+
+        /* =================================================
+           DEFAULT
+           ================================================= */
+
+        DEFAULT: {
+
+            originalSize: 32,
+            displaySize: 64,
+
+            speed: 145,
+
+            walkFrames: 4,
+            idleFrames: 1,
+
+            frameDuration: 110,
+
+            doorClicks: 10,
+            doorTime: 5000,
+
+            impactsToGameOver: 5,
+            impactStun: 1000,
+
+            retreatDistance: 0,
+
+            vision: {
+                enabled: true,
+                range: 500
+            },
+
+            hearing: {
+                enabled: false,
+                range: 0,
+                events: []
+            },
+
+            hiding: {
+                detectWhenSeen: true,
+                minimumDistance: 0,
+                completelySafe: false
+            },
+
+            roomEntryActivation: false,
+
+            sprites: {
+
+                idle: {
+                    left: "assets/Mapaches/Anna/Anna left.png",
+                    right: "assets/Mapaches/Anna/Anna right.png",
+                    front: "assets/Mapaches/Anna/Anna front.png",
+                    back: "assets/Mapaches/Anna/Anna back.png"
+                },
+
+                walk: {
+                    left: "assets/Mapaches/Anna/Anna running left.png",
+                    right: "assets/Mapaches/Anna/Anna running right.png"
+                }
+
+            }
+        },
+
+
+        /* =================================================
+           MEDIUM
+           ================================================= */
+
+        MEDIUM: {
+
+            originalSize: 48,
+            displaySize: 96,
+
+            speed: 160,
+
+            walkFrames: 10,
+            idleFrames: 14,
+
+            frameDuration: 100,
+
+            doorClicks: 5,
+            doorTime: 5000,
+
+            impactsToGameOver: 8,
+            impactStun: 0,
+
+            retreatDistance: 120,
+
+            vision: {
+                enabled: true,
+                range: 500
+            },
+
+            hearing: {
+                enabled: false,
+                range: 0,
+                events: []
+            },
+
+            hiding: {
+                detectWhenSeen: false,
+                minimumDistance: 200,
+                completelySafe: false
+            },
+
+            roomEntryActivation: false,
+
+            sprites: {
+
+                idle: {
+                    left: "assets/Mapaches/Anna/Anna M standart L.png",
+                    right: "assets/Mapaches/Anna/Anna M standart R.png"
+                },
+
+                walk: {
+                    left: "assets/Mapaches/Anna/Anna M running L.png",
+                    right: "assets/Mapaches/Anna/Anna M running R.png"
+                }
+
+            }
+        },
+
+
+        /* =================================================
+           TWISTED
+           ================================================= */
+
+        TWISTED: {
+
+            originalSize: 64,
+            displaySize: 128,
+
+            speed: 180,
+
+            walkFrames: 11,
+            idleFrames: 1,
+
+            frameDuration: 100,
+
+            doorClicks: 1,
+            doorTime: 5000,
+
+            impactsToGameOver: 10,
+            impactStun: 0,
+
+            retreatDistance: 256,
+
+            vision: {
+                enabled: false,
+                range: 0
+            },
+
+            hearing: {
+                enabled: false,
+                range: 0,
+                events: []
+            },
+
+            hiding: {
+                detectWhenSeen: false,
+                minimumDistance: 0,
+                completelySafe: true
+            },
+
+            roomEntryActivation: true,
+
+            sprites: {
+
+                idle: {
+                    left: "assets/Mapaches/Anna/Twisted Anna stand L.png",
+                    right: "assets/Mapaches/Anna/Twisted Anna stand R.png"
+                },
+
+                walk: {
+                    left: "assets/Mapaches/Anna/Twisted Anna run L.png",
+                    right: "assets/Mapaches/Anna/Twisted Anna run R.png"
+                }
+
+            }
+        }
+
+    };
+
+
+    /* =====================================================
+       CLASE ANNA
+       ===================================================== */
+
+    class Anna {
+
+        constructor(x, y, room = null, phase = "DEFAULT") {
+
+            this.x = x;
+            this.y = y;
+
+            this.room = room;
+
+            this.phase = phase;
+            this.config = ANNA_PHASES[phase];
+
+            // Orientación.
+            this.direction = "right";
+
+            // Movimiento y comportamiento.
+            this.state = "DEAMBULAR";
+            this.isMoving = false;
+
+            // Animación.
+            this.frame = 0;
+            this.frameTimer = 0;
+
+            // Persecución.
+            this.target = null;
+            this.lastKnownPosition = null;
+
+            // Habitaciones.
+            this.previousRoom = null;
+
+            // Temporizadores.
+            this.stateTimer = 0;
+            this.stunTimer = 0;
+
+            // Impactos.
+            this.impacts = 0;
+
+            // Barricadas.
+            this.doorClickCount = 0;
+            this.doorTimer = 0;
+
+            // Retirada.
+            this.retreatDistance = 0;
+            this.retreatLock = false;
+
+            // Deambulación.
+            this.wanderTarget = null;
+
+            // Sprites.
+            this.images = {};
+
+            this.loadSprites();
+        }
+
+
+        /* =================================================
+           CAMBIO DE FASE
+           ================================================= */
+
+        setPhase(newPhase) {
+
+            if (!ANNA_PHASES[newPhase]) {
+
+                console.error(
+                    "Fase de Anna desconocida:",
+                    newPhase
+                );
+
+                return;
+            }
+
+            this.phase = newPhase;
+            this.config = ANNA_PHASES[newPhase];
+
+            this.frame = 0;
+            this.frameTimer = 0;
+
+            this.target = null;
+            this.lastKnownPosition = null;
+
+            this.state = "DEAMBULAR";
+
+            this.stateTimer = 0;
+
+            this.wanderTarget = null;
+
+            this.retreatLock = false;
+
+            this.doorClickCount = 0;
+            this.doorTimer = 0;
+
+            this.loadSprites();
+        }
+
+
+        /* =================================================
+           CARGA DE SPRITES
+           ================================================= */
+
+        loadSprites() {
+
+            const spriteGroups = this.config.sprites;
+
+            for (const group of ["idle", "walk"]) {
+
+                for (
+                    const direction of
+                    Object.keys(spriteGroups[group])
+                ) {
+
+                    const path = spriteGroups[group][direction];
+
+                    if (this.images[path]) continue;
+
+                    const image = new Image();
+
+                    image.src = path;
+
+                    this.images[path] = image;
+                }
+            }
+        }
+
+
+        /* =================================================
+           OBTENER SPRITE ACTUAL
+           ================================================= */
+
+        getCurrentSprite() {
+
+            const group = this.isMoving
+                ? "walk"
+                : "idle";
+
+            // DEFAULT tiene sprites frontales y traseros.
+            if (
+                this.phase === "DEFAULT" &&
+                !this.isMoving
+            ) {
+
+                if (this.direction === "front") {
+                    return this.config.sprites.idle.front;
+                }
+
+                if (this.direction === "back") {
+                    return this.config.sprites.idle.back;
+                }
+            }
+
+            // MEDIUM y TWISTED conservan orientación lateral.
+            const direction =
+                this.direction === "left"
+                    ? "left"
+                    : "right";
+
+            return this.config.sprites[group][direction];
+        }
+
+
+        /* =================================================
+           DIBUJAR ANNA
+           ================================================= */
+
+        draw(ctx) {
+
+            const path = this.getCurrentSprite();
+
+            const image = this.images[path];
+
+            if (
+                !image ||
+                !image.complete ||
+                image.naturalWidth === 0
+            ) {
+                return;
+            }
+
+            const size = this.config.displaySize;
+            const frameSize = this.config.originalSize;
+
+            const frameCount = this.isMoving
+                ? this.config.walkFrames
+                : this.config.idleFrames;
+
+            const currentFrame =
+                frameCount > 1
+                    ? this.frame % frameCount
+                    : 0;
+
+            ctx.imageSmoothingEnabled = false;
+
+            ctx.drawImage(
+
+                image,
+
+                currentFrame * frameSize,
+                0,
+
+                frameSize,
+                frameSize,
+
+                this.x - size / 2,
+                this.y - size / 2,
+
+                size,
+                size
+            );
+        }
+
+
+        /* =================================================
+           MOVIMIENTO
+           ================================================= */
+
+        move(dx, dy, deltaTime) {
+
+            if (this.stunTimer > 0) return;
+
+            const magnitude = Math.hypot(dx, dy);
+
+            if (magnitude === 0) {
+
+                this.isMoving = false;
+
+                return;
+            }
+
+            // Normalización diagonal.
+            dx /= magnitude;
+            dy /= magnitude;
+
+            const speed = this.config.speed;
+
+            this.x += dx * speed * deltaTime;
+            this.y += dy * speed * deltaTime;
+
+            this.isMoving = true;
+
+            // Orientación horizontal.
+            if (dx < 0) {
+
+                this.direction = "left";
+
+            }
+            else if (dx > 0) {
+
+                this.direction = "right";
+
+            }
+
+            // DEFAULT puede mirar hacia arriba y abajo.
+            else if (
+                this.phase === "DEFAULT" &&
+                dy < 0
+            ) {
+
+                this.direction = "back";
+
+            }
+            else if (
+                this.phase === "DEFAULT" &&
+                dy > 0
+            ) {
+
+                this.direction = "front";
+
+            }
+        }
+
+
+        /* =================================================
+           ANIMACIONES
+           ================================================= */
+
+        updateAnimation(deltaTime) {
+
+            this.frameTimer += deltaTime * 1000;
+
+            if (
+                this.frameTimer >=
+                this.config.frameDuration
+            ) {
+
+                const frameCount = this.isMoving
+                    ? this.config.walkFrames
+                    : this.config.idleFrames;
+
+                if (frameCount > 1) {
+
+                    this.frame =
+                        (this.frame + 1) % frameCount;
+
+                }
+                else {
+
+                    this.frame = 0;
+
+                }
+
+                this.frameTimer = 0;
+            }
+        }
+
+
+        /* =================================================
+           ACTUALIZAR HABITACIÓN
+           ================================================= */
+
+        setRoom(newRoom) {
+
+            if (this.room === newRoom) return;
+
+            this.previousRoom = this.room;
+            this.room = newRoom;
+        }
+
+
+        /* =================================================
+           DETECCIÓN VISUAL
+           ================================================= */
+
+        canSeeEmily(emily) {
+
+            if (!this.config.vision.enabled) {
+                return false;
+            }
+
+            if (emily.hidden) {
+                return false;
+            }
+
+            // Anna sólo detecta visualmente a Emily
+            // cuando ambas están en la misma habitación.
+            if (emily.room !== this.room) {
+                return false;
+            }
+
+            const distance = Math.hypot(
+                emily.x - this.x,
+                emily.y - this.y
+            );
+
+            return (
+                distance <= this.config.vision.range
+            );
+        }
+
+
+        /* =================================================
+           ACTIVACIÓN TWISTED
+           ================================================= */
+
+        onEmilyEnterRoom(emily) {
+
+            if (!this.config.roomEntryActivation) {
+                return false;
+            }
+
+            if (emily.room !== this.room) {
+                return false;
+            }
+
+            // No puede activarse mientras está retirada.
+            if (this.retreatLock) {
+                return false;
+            }
+
+            this.target = {
+                x: emily.x,
+                y: emily.y,
+                room: emily.room
+            };
+
+            this.lastKnownPosition = {
+                ...this.target
+            };
+
+            this.state = "PERSECUCION";
+
+            return true;
+        }
+
+
+        /* =================================================
+           DETECCIÓN DE EMILY
+           ================================================= */
+
+        detectEmily(emily) {
+
+            // TWISTED utiliza la entrada a la habitación,
+            // no la detección visual.
+            if (this.phase === "TWISTED") {
+                return false;
+            }
+
+            if (this.canSeeEmily(emily)) {
+
+                this.target = {
+
+                    x: emily.x,
+                    y: emily.y,
+                    room: emily.room
+
+                };
+
+                this.lastKnownPosition = {
+                    ...this.target
+                };
+
+                this.state = "PERSECUCION";
+
+                return true;
+            }
+
+            return false;
+        }
+
+
+        /* =================================================
+           ACTUALIZAR PERSECUCIÓN
+           ================================================= */
+
+        updatePursuit(emily) {
+
+            if (this.state !== "PERSECUCION") {
+                return;
+            }
+
+            if (this.phase === "TWISTED" && this.retreatLock) {
+                return;
+            }
+
+            // Anna pierde a Emily cuando cambia de habitación.
+            if (emily.room !== this.room) {
+
+                this.loseEmily();
+
+                return;
+            }
+
+            // Si Emily se esconde, Anna deja de perseguirla.
+            if (emily.hidden) {
+
+                this.loseEmily();
+
+                return;
+            }
+
+            this.target = {
+
+                x: emily.x,
+                y: emily.y,
+                room: emily.room
+
+            };
+
+            this.lastKnownPosition = {
+                ...this.target
+            };
+        }
+
+
+        /* =================================================
+           PERDER DE VISTA A EMILY
+           ================================================= */
+
+        loseEmily() {
+
+            if (this.state !== "PERSECUCION") {
+                return;
+            }
+
+            if (this.lastKnownPosition) {
+
+                this.target = {
+                    ...this.lastKnownPosition
+                };
+
+                this.state = "INVESTIGAR";
+
+            }
+            else {
+
+                this.startWandering();
+
+            }
+        }
+
+
+        /* =================================================
+           DETECCIÓN DE ESCONDITE
+           ================================================= */
+
+        canDetectHiding(emily) {
+
+            // DEFAULT:
+            // Puede detectar a Emily si presencia
+            // cómo entra al escondite.
+            if (this.phase === "DEFAULT") {
+
+                return this.canSeeEmily(emily);
+
+            }
+
+            // MEDIUM:
+            // Detecta que Emily se esconde si está
+            // a menos de 200 píxeles.
+            if (this.phase === "MEDIUM") {
+
+                const distance = Math.hypot(
+
+                    emily.x - this.x,
+                    emily.y - this.y
+
+                );
+
+                return distance < 200;
+
+            }
+
+            // TWISTED:
+            // Anna no puede abrir escondites.
+            // Emily está completamente segura.
+            if (this.phase === "TWISTED") {
+
+                return false;
+
+            }
+
+            return false;
+        }
+
+
+        /* =================================================
+           DEAMBULAR
+           ================================================= */
+
+        startWandering() {
+
+            this.state = "DEAMBULAR";
+
+            this.stateTimer = 10000;
+
+            this.target = null;
+
+            this.wanderTarget = null;
+
+            // Orientación aleatoria 50/50.
+            this.direction =
+                Math.random() < 0.5
+                    ? "left"
+                    : "right";
+        }
+
+
+        /* =================================================
+           RETIRADA
+           ================================================= */
+
+        beginRetreat() {
+
+            this.state = "RETIRADA";
+
+            this.retreatDistance =
+                this.config.retreatDistance;
+
+            this.target = null;
+
+            this.wanderTarget = null;
+
+            // TWISTED:
+            // No puede perseguir nuevamente hasta que
+            // Emily vuelva a entrar en su habitación.
+            if (this.phase === "TWISTED") {
+
+                this.retreatLock = true;
+
+            }
+
+            return this.retreatDistance;
+        }
+
+
+        /* =================================================
+           BARRICADAS
+           ================================================= */
+
+        registerDoorClick() {
+
+            this.doorClickCount++;
+
+            this.doorTimer = this.config.doorTime;
+
+            if (
+                this.doorClickCount >=
+                this.config.doorClicks
+            ) {
+
+                this.doorClickCount = 0;
+
+                this.beginRetreat();
+
+                return true;
+            }
+
+            return false;
+        }
+
+
+        updateDoorTimer(deltaTime) {
+
+            if (this.doorTimer <= 0) {
+                return;
+            }
+
+            this.doorTimer -= deltaTime * 1000;
+
+            if (this.doorTimer <= 0) {
+
+                this.doorClickCount = 0;
+
+                // La barricada falló.
+                // Anna espera un segundo antes de continuar.
+                this.stunTimer = 1000;
+
+                if (this.phase !== "TWISTED") {
+                    this.state = "PERSECUCION";
+                }
+            }
+        }
+
+
+        /* =================================================
+           IMPACTOS A EMILY
+           ================================================= */
+
+        hitEmily() {
+
+            this.impacts++;
+
+            if (
+                this.impacts >=
+                this.config.impactsToGameOver
+            ) {
+
+                return "GAME_OVER";
+            }
+
+            // DEFAULT: se detiene un segundo.
+            if (this.phase === "DEFAULT") {
+
+                this.stunTimer = 1000;
+
+                return "HIT";
+            }
+
+            // MEDIUM: retirada de 120 píxeles.
+            if (this.phase === "MEDIUM") {
+
+                this.beginRetreat();
+
+                return "RETREAT";
+            }
+
+            // TWISTED: retirada de 256 píxeles.
+            if (this.phase === "TWISTED") {
+
+                this.beginRetreat();
+
+                return "RETREAT";
+            }
+
+            return "HIT";
+        }
+
+
+        /* =================================================
+           ACTUALIZACIÓN GENERAL
+           ================================================= */
+
+        update(deltaTime) {
+
+            if (this.stunTimer > 0) {
+
+                this.stunTimer -= deltaTime * 1000;
+
+                if (this.stunTimer < 0) {
+                    this.stunTimer = 0;
+                }
+            }
+
+            this.updateDoorTimer(deltaTime);
+
+            this.updateAnimation(deltaTime);
+
+            if (this.state === "DEAMBULAR") {
+
+                if (this.stateTimer > 0) {
+
+                    this.stateTimer -= deltaTime * 1000;
+
+                }
+            }
+        }
+
+    }
+
+
+    /* =====================================================
+       ACCESO DESDE OTROS SCRIPTS
+       ===================================================== */
+
+    window.ANNA_PHASES = ANNA_PHASES;
+    window.Anna = Anna;
+
+    </script>
+
+</body>
+</html>
